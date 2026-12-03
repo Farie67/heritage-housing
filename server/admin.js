@@ -724,6 +724,10 @@ async function handleAdmin(req, res, ctx) {
     const filters = await analytics.filtersFrom(Object.fromEntries(url.searchParams));
     const wanted = filters.projectId || null;
 
+    /* The date window, carried through to the statement so a filtered export
+       covers that period only. filtersFrom already normalises both ends. */
+    const window = { from: filters.from || null, to: filters.to || null };
+
     /* A scoped administrator prints only their own branch. No project chosen —
        print the whole branch; one chosen — it must be theirs, or 404, the same
        answer the property and budget pages give. */
@@ -734,13 +738,13 @@ async function handleAdmin(req, res, ctx) {
         return h.send(res, 404, 'Not found'), true;
       }
       statement = wanted !== null
-        ? await analytics.projectSalesStatement({ projectId: wanted })
-        : await analytics.projectSalesStatement({ projectIds: own });
+        ? await analytics.projectSalesStatement({ projectId: wanted, ...window })
+        : await analytics.projectSalesStatement({ projectIds: own, ...window });
     } else {
       if (wanted !== null && !await getProjectById(wanted)) {
         return h.send(res, 404, 'Not found'), true;
       }
-      statement = await analytics.projectSalesStatement({ projectId: wanted });
+      statement = await analytics.projectSalesStatement({ projectId: wanted, ...window });
     }
 
     const buffer = reportExports.statementPdf(statement, { settings: await content.settings() });
@@ -2791,6 +2795,82 @@ async function handleAdmin(req, res, ctx) {
      sortable. The sort value is read here and passed through staffLogs.recent,
      which will only ever accept 'ASC' or 'DESC' — the SQL keyword is never built
      from input. */
+  /* ── Schedule a meeting ──
+     Stores the link and emails the target a secure portal link. No Zoom or
+     Google API is involved — the URL is whatever the administrator pasted. */
+  if (pathname === '/admin/meetings') {
+    if (method !== 'POST') return h.send(res, 405, 'Method not allowed'), true;
+
+    const back = (query) => h.redirect(res, `/admin/activity-logs?${query}`);
+
+    const title = String(body.title || '').trim().slice(0, 120);
+    const platform = String(body.platform || '').trim().slice(0, 40);
+    const meetingLink = String(body.meetingLink || '').trim().slice(0, 400);
+    const scheduledAt = String(body.scheduledAt || '').trim().slice(0, 40);
+    const target = String(body.target || '').trim();
+
+    if (!title) return back('error=' + encodeURIComponent('A meeting needs a title.')), true;
+    if (!scheduledAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(scheduledAt)) {
+      return back('error=' + encodeURIComponent('Choose a date and time for the meeting.')), true;
+    }
+    if (meetingLink && !/^https?:\/\//i.test(meetingLink)) {
+      return back('error=' + encodeURIComponent('The meeting link must start with http:// or https://.')), true;
+    }
+
+    const [targetType, targetIdRaw] = target.split(':');
+    const targetId = Number.parseInt(targetIdRaw, 10);
+    if (!['client', 'agent'].includes(targetType) || !Number.isInteger(targetId) || targetId <= 0) {
+      return back('error=' + encodeURIComponent('Choose who the meeting is with.')), true;
+    }
+
+    /* The target must be one this administrator could actually see, which is
+       what enforces the branch restriction on the POST as well as the picker. */
+    const allowed = await admin.meetings.targetOptions(branchScope);
+    if (!allowed.some((t) => t.type === targetType && Number(t.id) === targetId)) {
+      return back('error=' + encodeURIComponent('That person is not in your branch.')), true;
+    }
+
+    const id = await admin.meetings.create({
+      title, platform, meetingLink, scheduledAt,
+      createdBy: user.id, targetType, targetId, branchId: branchScope
+    });
+
+    await audit('meeting_create', 'success', {
+      userId: user.id, detail: `meeting ${id} with ${targetType} ${targetId}`, ip
+    });
+
+    /* The notification is best-effort: a missing API key or a rejected address
+       must not lose the meeting that was just created. */
+    const targetRow = await admin.meetings.byId(id);
+    const email = targetRow && targetRow.target_email;
+    try {
+      const apiKey = process.env.RESEND_API_KEY;
+      if (email && apiKey) {
+        const { Resend } = require('resend');
+        const proto = req.headers['x-forwarded-proto'] || 'http';
+        const origin = `${proto}://${req.headers.host}`;
+        await new Resend(apiKey).emails.send({
+          from: 'Heritage Housing <reminders@heritagehousingprojects.co.zw>',
+          to: email,
+          subject: `Meeting scheduled: ${title}`,
+          html: `<p>Good day ${targetRow.target_name || ''},</p>
+<p><strong>${title}</strong> has been scheduled for <strong>${scheduledAt.replace('T', ' ')}</strong>${platform ? ` on ${platform}` : ''}.</p>
+<p>Open your secure portal page to join:</p>
+<p><a href="${origin}/meeting/${id}">${origin}/meeting/${id}</a></p>
+<p>This page is private to you. You will be asked to sign in.</p>
+<p>&mdash; Heritage Housing Projects</p>`
+        });
+      }
+    } catch (err) {
+      await audit('meeting_notify', 'failure', {
+        userId: user.id, detail: `meeting ${id}: ${err.message}`, ip
+      });
+    }
+
+    return back('ok=meeting'), true;
+  }
+
+  /* ── Activity log ── */
   if (pathname === '/admin/activity-logs') {
     if (method !== 'GET') return h.send(res, 405, 'Method not allowed'), true;
 
@@ -2845,7 +2925,15 @@ async function handleAdmin(req, res, ctx) {
         user, csrf,
         agentId, sortOrder, date, today,
         showBoards, topSales, salesPeriod, overdueByAgent,
-        notice: url.searchParams.get('ok') === 'commented' ? 'Comment added.' : '',
+        /* The meeting picker is limited to the caller's branch, so a branch
+           manager cannot book a call with another branch's client or agent. */
+        meetingTargets: await admin.meetings.targetOptions(branchScope),
+        meetings: await admin.meetings.forAdmin(branchScope),
+        fixedBranchName: branchScope === null ? null
+          : ((await admin.branches()).find((b) => Number(b.id) === branchScope) || {}).name || null,
+        notice: url.searchParams.get('ok') === 'commented' ? 'Comment added.'
+          : url.searchParams.get('ok') === 'meeting' ? 'Meeting scheduled and notification sent.'
+            : '',
         error: url.searchParams.get('error') || ''
       })
     }));

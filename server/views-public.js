@@ -909,4 +909,35 @@ ${available.length
   });
 }
 
-module.exports = { render, layout, portal, NAV, renderPropertyPage, renderDevelopmentPage };
+/* ── A scheduled meeting, for its target only ──
+   Reachable only after the router has proven the signed-in person is the
+   meeting's target, so this page never checks identity itself. Minimal by
+   design: the title, the time, and one button. */
+function meetingPage(settings, { meeting }) {
+  const when = String(meeting.scheduled_at || '').replace('T', ' ');
+
+  /* The link is whatever the administrator pasted, so it is escaped and the
+     scheme is not trusted blindly. A javascript: URL here would be an XSS. */
+  const href = /^https?:\/\//i.test(String(meeting.meeting_link || ''))
+    ? meeting.meeting_link
+    : null;
+
+  const body = `  <section class="container inner-page">
+    <span class="eyebrow dark">MEETING</span>
+    <h1>${esc(meeting.title)}</h1>
+    <p class="muted">${esc(when)}${meeting.platform ? ` &middot; ${esc(meeting.platform)}` : ''}</p>
+
+    ${href
+    ? `<p style="margin-top:28px">
+         <a class="btn primary" href="${esc(href)}" target="_blank" rel="noopener noreferrer">Join Meeting &rarr;</a>
+       </p>
+       <p class="field-hint">Opens in a new tab. This page is private to you.</p>`
+    : `<p class="notice">No meeting link was attached. Please contact the office.</p>`}
+  </section>`;
+
+  return layout({ settings, title: meeting.title, description: 'Your scheduled meeting.', body });
+}
+
+module.exports = {
+  render, layout, portal, NAV, renderPropertyPage, renderDevelopmentPage, meetingPage
+};

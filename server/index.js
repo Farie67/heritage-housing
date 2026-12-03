@@ -697,6 +697,7 @@ const server = http.createServer(async (req, res) => {
                   : url.searchParams.get('ok') === 'password' ? 'Password changed. Other devices have been signed out.'
                   : '',
           leads: await leads.forAgent(agent.id),
+          meetings: await admin.meetings.upcomingForTarget(agent.id, 'agent'),
           followUps: await leads.dueForAgent(agent.id, todayIso()),
           projects: await admin.projectsWithCounts(),
           topSales: await getTopSalesAgents(3, salesPeriod),
@@ -1148,6 +1149,40 @@ const server = http.createServer(async (req, res) => {
       }));
     }
 
+    /* ── A scheduled meeting, for its target only ──
+       Either a client or an agent may open it, so both session kinds are tried.
+       Anyone else gets 403: unlike an admin page there is nothing to redirect
+       to, and the id is theirs to know or not. */
+    const meetingMatch = pathname.match(/^\/meeting\/(\d+)$/);
+    if (meetingMatch) {
+      if (req.method !== 'GET') return send(res, 405, 'Method not allowed');
+
+      const meetingId = Number(meetingMatch[1]);
+      const meeting = await admin.meetings.byId(meetingId);
+      if (!meeting) return send(res, 404, 'Not found');
+
+      /* Who is asking? A client session first, then a staff session. */
+      let viewerType = null;
+      let viewerId = null;
+      if (user) {
+        viewerType = 'client';
+        viewerId = Number(user.id);
+      } else {
+        const staffToken = cookies[config.STAFF_COOKIE];
+        const agent = staffToken ? await auth.requireStaff(staffToken) : null;
+        if (agent) { viewerType = 'agent'; viewerId = Number(agent.id); }
+      }
+
+      if (!viewerType) return redirect(res, '/portal.html');
+
+      /* The whole point of the route: the id in the URL is never trusted. */
+      if (meeting.target_type !== viewerType || Number(meeting.target_id) !== viewerId) {
+        return send(res, 403, 'Forbidden');
+      }
+
+      return sendHtml(res, 200, viewsPublic.meetingPage(await content.settings(), { meeting }));
+    }
+
     /* ── Client portal ── */
     if (pathname === '/dashboard') {
       if (req.method !== 'GET' && req.method !== 'POST') {
@@ -1282,6 +1317,19 @@ const server = http.createServer(async (req, res) => {
             : 0
         });
       }
+      /* A client's own upcoming meetings. The id comes from the session, never
+         from the query string, so one client cannot read another's. */
+      if (pathname === '/api/meetings' && req.method === 'GET') {
+        if (!user) return sendJson(res, 401, { error: 'Sign in first.' });
+        const meetings = await admin.meetings.upcomingForTarget(Number(user.id), 'client');
+        return sendJson(res, 200, {
+          meetings: meetings.map((m) => ({
+            id: m.id, title: m.title, platform: m.platform,
+            scheduled_at: m.scheduled_at, portal: `/meeting/${m.id}`
+          }))
+        });
+      }
+
       if (pathname === '/api/documents' && req.method === 'GET') {
         return sendJson(res, 200, { documents: data.documents });
       }

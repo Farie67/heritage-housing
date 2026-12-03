@@ -229,7 +229,7 @@ ${links}
 function staffDashboard(settings, {
   agent, csrf = '', leads = [], logs = [], followUps = [], projects = [],
   topSales = [], topOverdue = [], values = {}, recentLeadNotes = [], unread = 0,
-  notice = '', error = '', salesPeriod = 'all'
+  notice = '', error = '', salesPeriod = 'all', meetings = []
 } = {}) {
   /* What the agent typed, so a rejected form comes back filled in rather than
      blank. Every field falls back to empty on a first render. */
@@ -332,6 +332,21 @@ ${followUpItems}
     </div>
 
     <div class="client-card" style="margin-top:20px">
+      ${meetings.length ? `<div class="client-card" style="margin-bottom:24px">
+        <h3>Upcoming Meetings</h3>
+        <table class="portal-table">
+          <thead><tr><th>When</th><th>Meeting</th><th>Platform</th><th></th></tr></thead>
+          <tbody>
+            ${meetings.map((m) => `<tr>
+              <td>${esc(String(m.scheduled_at).replace('T', ' '))}</td>
+              <td>${esc(m.title)}</td>
+              <td>${esc(m.platform || '')}</td>
+              <td><a class="text-btn" href="/meeting/${esc(m.id)}">Open</a></td>
+            </tr>`).join('\n            ')}
+          </tbody>
+        </table>
+      </div>` : ''}
+
       <h2>My Leads</h2>
       <p class="field-hint" style="margin-bottom:14px">Leads the office has assigned to you. Use
         Manage to move one along the pipeline.</p>

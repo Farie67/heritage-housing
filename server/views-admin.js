@@ -1768,6 +1768,7 @@ ${rows}
 function renderActivityLogs({ logs = [], agents = [], user, csrf,
   agentId = null, sortOrder = 'DESC', date = '', today = '',
   showBoards = false, topSales = [], salesPeriod = 'all', overdueByAgent = [],
+  meetingTargets = [], meetings = [], fixedBranchName = null,
   notice = '', error = '' }) {
   /* Existing feedback, then the form to add more. The reveal is a <details>
      rather than a script, for the same reason as everywhere else: script-src
@@ -1905,6 +1906,69 @@ ${agentOptions}
 ${rows}
         </tbody>
       </table>
+    </div>
+
+    <div class="client-card" style="margin-top:24px">
+      <h3>Schedule a Meeting</h3>
+      <p class="field-hint">Sends the client or agent a secure link to the portal. Only the
+        meeting URL you paste here is stored &mdash; no calendar or video service is connected.</p>
+
+      <form method="post" action="/admin/meetings">
+        <input type="hidden" name="csrf" value="${esc(csrf)}">
+
+        <div class="field">
+          <label for="m-title">Title</label>
+          <input id="m-title" name="title" type="text" required maxlength="120"
+                 placeholder="Site visit, contract signing...">
+        </div>
+
+        <div class="field">
+          <label for="m-target">Who is it with?</label>
+          <select id="m-target" name="target" required>
+            <option value="">Choose a client or agent</option>
+${meetingTargets.map((t) => `            <option value="${esc(t.type)}:${esc(t.id)}">${esc(t.name)} &mdash; ${t.type === 'client' ? 'Client' : 'Agent'}${t.reference ? ` (${esc(t.reference)})` : ''}</option>`).join('\n')}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="m-platform">Platform</label>
+          <select id="m-platform" name="platform">
+            <option value="Zoom">Zoom</option>
+            <option value="Google Meet">Google Meet</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="m-link">Meeting link</label>
+          <input id="m-link" name="meetingLink" type="url" maxlength="400"
+                 placeholder="https://zoom.us/j/...">
+        </div>
+
+        <div class="field">
+          <label for="m-when">Date and time</label>
+          <input id="m-when" name="scheduledAt" type="datetime-local" required>
+        </div>
+
+        ${fixedBranchName
+    ? `<p class="field-hint">Targets are limited to ${esc(fixedBranchName)}, your branch.</p>`
+    : ''}
+
+        <button class="btn primary" type="submit">Schedule meeting and notify</button>
+      </form>
+
+      ${meetings.length ? `<h4 style="margin-top:24px">Recently scheduled</h4>
+      <table class="portal-table">
+        <thead><tr><th>When</th><th>Title</th><th>With</th><th>Platform</th></tr></thead>
+        <tbody>
+${meetings.slice(0, 10).map((m) => `          <tr>
+            <td>${esc(m.scheduled_at)}</td>
+            <td>${esc(m.title)}</td>
+            <td>${esc(m.target_name || 'Unknown')}</td>
+            <td>${esc(m.platform || '')}</td>
+          </tr>`).join('\n')}
+        </tbody>
+      </table>` : ''}
     </div>
   </section>`;
 }

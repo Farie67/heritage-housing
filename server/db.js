@@ -257,6 +257,24 @@ await ensureColumn('users', 'branch_id', 'INTEGER REFERENCES branches(id)');
    filtered by the property's branch instead, because agents sell across them. */
 await ensureColumn('agents', 'branch_id', 'INTEGER REFERENCES branches(id)');
 
+/* Meetings. Only the link the administrator pasted is stored — no Zoom or
+   Google API is involved. branch_id is copied in at creation so a branch
+   manager's list filters without joining through the target's table. */
+await driver.exec(`
+CREATE TABLE IF NOT EXISTS meetings (
+  id           INTEGER PRIMARY KEY,
+  title        TEXT    NOT NULL,
+  platform     TEXT,
+  meeting_link TEXT,
+  scheduled_at TEXT    NOT NULL,
+  created_by   INTEGER REFERENCES users(id),
+  target_type  TEXT    NOT NULL,
+  target_id    INTEGER NOT NULL,
+  branch_id    INTEGER REFERENCES branches(id),
+  created_at   TEXT
+);
+`);
+
 /* Whether a development has been announced but not released yet.
    A third independent fact, for the same reason the second one is: a
    development can be coming soon, on sale, or sold out, and it can pass through
@@ -2618,6 +2636,84 @@ const admin = {
   /** Every branch, for the pickers. */
   branches: async () => await prepare(
     'SELECT id, name FROM branches ORDER BY name COLLATE NOCASE').all(),
+
+  /* ── Meetings ─────────────────────────────────────────────────────────────
+     A scheduled call with one client or one agent. Only the link the
+     administrator pasted is stored; no Zoom or Google API is involved. Every
+     read is joined to whichever table the target lives in so the caller gets a
+     name and an email without a second query. */
+  meetings: {
+    async create({ title, platform, meetingLink, scheduledAt, createdBy,
+      targetType, targetId, branchId = null }) {
+      const info = await prepare(`
+        INSERT INTO meetings (title, platform, meeting_link, scheduled_at,
+                              created_by, target_type, target_id, branch_id, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(title, platform || null, meetingLink || null, scheduledAt,
+        createdBy || null, targetType, targetId, branchId, nowIso());
+      return Number(info.lastInsertRowid);
+    },
+
+    /** One meeting, with the target's name and email. */
+    byId: async (id) => await prepare(`
+      SELECT m.*,
+             CASE WHEN m.target_type = 'client' THEN u.full_name ELSE a.name END AS target_name,
+             CASE WHEN m.target_type = 'client' THEN u.email     ELSE a.email END AS target_email,
+             CASE WHEN m.target_type = 'client' THEN u.client_number ELSE NULL END AS target_number
+        FROM meetings m
+        LEFT JOIN users  u ON m.target_type = 'client' AND u.id = m.target_id
+        LEFT JOIN agents a ON m.target_type = 'agent'  AND a.id = m.target_id
+       WHERE m.id = ?
+    `).get(id),
+
+    /** Meetings still ahead for one target, soonest first. */
+    upcomingForTarget: async (targetId, targetType, since = nowIso()) => await prepare(`
+      SELECT m.id, m.title, m.platform, m.meeting_link, m.scheduled_at, m.target_type
+        FROM meetings m
+       WHERE m.target_type = ? AND m.target_id = ? AND m.scheduled_at >= ?
+       ORDER BY m.scheduled_at ASC
+    `).all(targetType, targetId, since),
+
+    /** Everything an administrator may see, newest scheduling first. */
+    forAdmin: async (branchId = null) => {
+      const rows = await prepare(`
+        SELECT m.*,
+               CASE WHEN m.target_type = 'client' THEN u.full_name ELSE a.name END AS target_name,
+               CASE WHEN m.target_type = 'client' THEN u.email     ELSE a.email END AS target_email
+          FROM meetings m
+          LEFT JOIN users  u ON m.target_type = 'client' AND u.id = m.target_id
+          LEFT JOIN agents a ON m.target_type = 'agent'  AND a.id = m.target_id
+         WHERE (? IS NULL OR m.branch_id = ?)
+         ORDER BY m.scheduled_at DESC
+      `).all(branchId, branchId);
+      return rows;
+    },
+
+    /** Clients and agents a meeting can be scheduled with, scoped by branch. */
+    targetOptions: async (branchId = null) => {
+      const clients = await prepare(`
+        SELECT u.id, u.full_name AS name, u.email, 'client' AS type,
+               u.client_number AS reference
+          FROM users u
+         WHERE u.role = 'client' AND u.archived = 0
+           AND (? IS NULL OR EXISTS (
+                 SELECT 1 FROM ownerships o
+                   JOIN stands s  ON s.id = o.stand_id
+                   JOIN projects p ON p.id = s.project_id
+                  WHERE o.user_id = u.id AND p.branch_id = ?))
+         ORDER BY u.full_name COLLATE NOCASE
+      `).all(branchId, branchId);
+
+      const staff = await prepare(`
+        SELECT a.id, a.name, a.email, 'agent' AS type, NULL AS reference
+          FROM agents a
+         WHERE a.active = 1 AND (? IS NULL OR a.branch_id = ?)
+         ORDER BY a.name COLLATE NOCASE
+      `).all(branchId, branchId);
+
+      return [...clients, ...staff];
+    }
+  },
 
   /**
    * Suggests the next free client number, e.g. HP-10246.
