@@ -2689,29 +2689,15 @@ const admin = {
       return rows;
     },
 
-    /** Clients and agents a meeting can be scheduled with, scoped by branch. */
+    /** Agents a meeting can be scheduled with, scoped by home branch.
+        Clients are deliberately absent: meetings are held with staff only. */
     targetOptions: async (branchId = null) => {
-      const clients = await prepare(`
-        SELECT u.id, u.full_name AS name, u.email, 'client' AS type,
-               u.client_number AS reference
-          FROM users u
-         WHERE u.role = 'client' AND u.archived = 0
-           AND (? IS NULL OR EXISTS (
-                 SELECT 1 FROM ownerships o
-                   JOIN stands s  ON s.id = o.stand_id
-                   JOIN projects p ON p.id = s.project_id
-                  WHERE o.user_id = u.id AND p.branch_id = ?))
-         ORDER BY u.full_name COLLATE NOCASE
-      `).all(branchId, branchId);
-
-      const staff = await prepare(`
+      return await prepare(`
         SELECT a.id, a.name, a.email, 'agent' AS type, NULL AS reference
           FROM agents a
          WHERE a.active = 1 AND (? IS NULL OR a.branch_id = ?)
          ORDER BY a.name COLLATE NOCASE
       `).all(branchId, branchId);
-
-      return [...clients, ...staff];
     }
   },
 

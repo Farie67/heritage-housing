@@ -1910,7 +1910,7 @@ ${rows}
 
     <div class="client-card" style="margin-top:24px">
       <h3>Schedule a Meeting</h3>
-      <p class="field-hint">Sends the client or agent a secure link to the portal. Only the
+      <p class="field-hint">Sends the agent a secure link to the portal. Only the
         meeting URL you paste here is stored &mdash; no calendar or video service is connected.</p>
 
       <form method="post" action="/admin/meetings">
@@ -1923,10 +1923,10 @@ ${rows}
         </div>
 
         <div class="field">
-          <label for="m-target">Who is it with?</label>
+          <label for="m-target">Agent</label>
           <select id="m-target" name="target" required>
-            <option value="">Choose a client or agent</option>
-${meetingTargets.map((t) => `            <option value="${esc(t.type)}:${esc(t.id)}">${esc(t.name)} &mdash; ${t.type === 'client' ? 'Client' : 'Agent'}${t.reference ? ` (${esc(t.reference)})` : ''}</option>`).join('\n')}
+            <option value="">Choose an agent</option>
+${meetingTargets.map((t) => `            <option value="${esc(t.type)}:${esc(t.id)}">${esc(t.name)}</option>`).join('\n')}
           </select>
         </div>
 

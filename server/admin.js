@@ -2818,16 +2818,24 @@ async function handleAdmin(req, res, ctx) {
     }
 
     const [targetType, targetIdRaw] = target.split(':');
+
+    /* Meetings are held with staff only. Checked before anything else, so a
+       crafted POST naming a client is refused outright rather than merely
+       failing to match the picker's list. */
+    if (targetType === 'client') {
+      return h.send(res, 400, 'Meetings can only be scheduled with agents.'), true;
+    }
+
     const targetId = Number.parseInt(targetIdRaw, 10);
-    if (!['client', 'agent'].includes(targetType) || !Number.isInteger(targetId) || targetId <= 0) {
-      return back('error=' + encodeURIComponent('Choose who the meeting is with.')), true;
+    if (targetType !== 'agent' || !Number.isInteger(targetId) || targetId <= 0) {
+      return back('error=' + encodeURIComponent('Choose an agent for the meeting.')), true;
     }
 
     /* The target must be one this administrator could actually see, which is
        what enforces the branch restriction on the POST as well as the picker. */
     const allowed = await admin.meetings.targetOptions(branchScope);
     if (!allowed.some((t) => t.type === targetType && Number(t.id) === targetId)) {
-      return back('error=' + encodeURIComponent('That person is not in your branch.')), true;
+      return back('error=' + encodeURIComponent('That agent is not in your branch.')), true;
     }
 
     const id = await admin.meetings.create({
