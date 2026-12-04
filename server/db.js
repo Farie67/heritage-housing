@@ -2654,15 +2654,17 @@ const admin = {
       return Number(info.lastInsertRowid);
     },
 
-    /** One meeting, with the target's name and email. */
+    /** One meeting, with the target's name and email.
+        `user` covers both a client (legacy rows) and a panel-staff target —
+        either way the person lives in the users table. */
     byId: async (id) => await prepare(`
       SELECT m.*,
-             CASE WHEN m.target_type = 'client' THEN u.full_name ELSE a.name END AS target_name,
-             CASE WHEN m.target_type = 'client' THEN u.email     ELSE a.email END AS target_email,
-             CASE WHEN m.target_type = 'client' THEN u.client_number ELSE NULL END AS target_number
+             CASE WHEN m.target_type = 'agent' THEN a.name       ELSE u.full_name END AS target_name,
+             CASE WHEN m.target_type = 'agent' THEN a.email      ELSE u.email     END AS target_email,
+             CASE WHEN m.target_type = 'agent' THEN NULL         ELSE u.client_number END AS target_number
         FROM meetings m
-        LEFT JOIN users  u ON m.target_type = 'client' AND u.id = m.target_id
-        LEFT JOIN agents a ON m.target_type = 'agent'  AND a.id = m.target_id
+        LEFT JOIN users  u ON m.target_type IN ('client', 'user') AND u.id = m.target_id
+        LEFT JOIN agents a ON m.target_type = 'agent' AND a.id = m.target_id
        WHERE m.id = ?
     `).get(id),
 
@@ -2678,26 +2680,43 @@ const admin = {
     forAdmin: async (branchId = null) => {
       const rows = await prepare(`
         SELECT m.*,
-               CASE WHEN m.target_type = 'client' THEN u.full_name ELSE a.name END AS target_name,
-               CASE WHEN m.target_type = 'client' THEN u.email     ELSE a.email END AS target_email
+               CASE WHEN m.target_type = 'agent' THEN a.name  ELSE u.full_name END AS target_name,
+               CASE WHEN m.target_type = 'agent' THEN a.email ELSE u.email     END AS target_email
           FROM meetings m
-          LEFT JOIN users  u ON m.target_type = 'client' AND u.id = m.target_id
-          LEFT JOIN agents a ON m.target_type = 'agent'  AND a.id = m.target_id
+          LEFT JOIN users  u ON m.target_type IN ('client', 'user') AND u.id = m.target_id
+          LEFT JOIN agents a ON m.target_type = 'agent' AND a.id = m.target_id
          WHERE (? IS NULL OR m.branch_id = ?)
          ORDER BY m.scheduled_at DESC
       `).all(branchId, branchId);
       return rows;
     },
 
-    /** Agents a meeting can be scheduled with, scoped by home branch.
-        Clients are deliberately absent: meetings are held with staff only. */
+    /** Everyone internal a meeting can be scheduled with: agents, and panel
+        staff (admin, MD, finance, HR, CRM). Clients are excluded outright.
+        A branch-scoped caller sees their own branch plus head office, which is
+        the rows with no branch at all. */
     targetOptions: async (branchId = null) => {
-      return await prepare(`
-        SELECT a.id, a.name, a.email, 'agent' AS type, NULL AS reference
+      const agents = await prepare(`
+        SELECT a.id, a.name, a.email, 'agent' AS type, NULL AS role, NULL AS reference
           FROM agents a
          WHERE a.active = 1 AND (? IS NULL OR a.branch_id = ?)
-         ORDER BY a.name COLLATE NOCASE
       `).all(branchId, branchId);
+
+      /* branch_id IS NULL is head office — the MD, HR and Finance have no
+         branch, and a branch manager still needs to be able to book time with
+         them. */
+      const staff = await prepare(`
+        SELECT u.id, u.full_name AS name, u.email, 'user' AS type, u.role AS role,
+               u.client_number AS reference
+          FROM users u
+         WHERE u.role <> 'client' AND u.archived = 0
+           AND (? IS NULL OR u.branch_id = ? OR u.branch_id IS NULL)
+      `).all(branchId, branchId);
+
+      /* Sorted together, so the picker reads alphabetically regardless of which
+         table a person came from. */
+      return [...agents, ...staff]
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
     }
   },
 

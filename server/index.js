@@ -1161,11 +1161,14 @@ const server = http.createServer(async (req, res) => {
       const meeting = await admin.meetings.byId(meetingId);
       if (!meeting) return send(res, 404, 'Not found');
 
-      /* Who is asking? A client session first, then a staff session. */
+      /* Who is asking? The session cookie covers clients and panel staff alike;
+         the staff cookie covers sales agents, who have their own table. */
       let viewerType = null;
       let viewerId = null;
       if (user) {
-        viewerType = 'client';
+        /* A client keeps its own type so meetings booked before clients were
+           dropped still open for the person they were booked with. */
+        viewerType = user.role === 'client' ? 'client' : 'user';
         viewerId = Number(user.id);
       } else {
         const staffToken = cookies[config.STAFF_COOKIE];

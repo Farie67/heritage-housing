@@ -1923,10 +1923,10 @@ ${rows}
         </div>
 
         <div class="field">
-          <label for="m-target">Agent</label>
+          <label for="m-target">Choose attendee (Agent or Admin)</label>
           <select id="m-target" name="target" required>
-            <option value="">Choose an agent</option>
-${meetingTargets.map((t) => `            <option value="${esc(t.type)}:${esc(t.id)}">${esc(t.name)}</option>`).join('\n')}
+            <option value="">Choose who the meeting is with</option>
+${meetingTargets.map((t) => `            <option value="${esc(t.type)}:${esc(t.id)}">${esc(t.name)}${t.label ? ` &mdash; ${esc(t.label)}` : ''}</option>`).join('\n')}
           </select>
         </div>
 

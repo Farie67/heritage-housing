@@ -23,6 +23,14 @@ const { audit, admin, enquiries, users, agents, sessions, staffSessions, leads, 
   addProjectCost, setProjectBudget, deleteProjectCost, getOverdueFollowUps,
   getTopSalesAgents, findLeadByPhone } = require('./db');
 const contentSchema = require('./content');
+
+/* How a meeting attendee's role reads in the picker. Short, because it sits
+   beside a name in a dropdown. */
+const MEETING_ROLE_LABEL = {
+  admin: 'Admin', manager: 'Manager', ceo: 'MD', md: 'MD',
+  finance: 'Finance', hr: 'HR', crm: 'CRM', branch_crm: 'CRM'
+};
+
 const auth = require('./auth');
 const views = require('./views-admin');
 const viewsAnalytics = require('./views-analytics');
@@ -2819,23 +2827,23 @@ async function handleAdmin(req, res, ctx) {
 
     const [targetType, targetIdRaw] = target.split(':');
 
-    /* Meetings are held with staff only. Checked before anything else, so a
-       crafted POST naming a client is refused outright rather than merely
-       failing to match the picker's list. */
+    /* Internal staff only. Checked before anything else, so a crafted POST
+       naming a client is refused outright rather than merely failing to match
+       the picker's list. */
     if (targetType === 'client') {
-      return h.send(res, 400, 'Meetings can only be scheduled with agents.'), true;
+      return h.send(res, 400, 'Meetings can only be scheduled with staff.'), true;
     }
 
     const targetId = Number.parseInt(targetIdRaw, 10);
-    if (targetType !== 'agent' || !Number.isInteger(targetId) || targetId <= 0) {
-      return back('error=' + encodeURIComponent('Choose an agent for the meeting.')), true;
+    if (!['agent', 'user'].includes(targetType) || !Number.isInteger(targetId) || targetId <= 0) {
+      return back('error=' + encodeURIComponent('Choose who the meeting is with.')), true;
     }
 
     /* The target must be one this administrator could actually see, which is
        what enforces the branch restriction on the POST as well as the picker. */
     const allowed = await admin.meetings.targetOptions(branchScope);
     if (!allowed.some((t) => t.type === targetType && Number(t.id) === targetId)) {
-      return back('error=' + encodeURIComponent('That agent is not in your branch.')), true;
+      return back('error=' + encodeURIComponent('That person is not in your branch.')), true;
     }
 
     const id = await admin.meetings.create({
@@ -2935,7 +2943,13 @@ async function handleAdmin(req, res, ctx) {
         showBoards, topSales, salesPeriod, overdueByAgent,
         /* The meeting picker is limited to the caller's branch, so a branch
            manager cannot book a call with another branch's client or agent. */
-        meetingTargets: await admin.meetings.targetOptions(branchScope),
+        meetingTargets: (await admin.meetings.targetOptions(branchScope)).map((t) => ({
+          ...t,
+          /* The role a person actually holds, not the one stored: an account
+             filed as 'admin' whose email is md@ reads as Managing Director. */
+          label: t.type === 'agent' ? 'Agent'
+            : (MEETING_ROLE_LABEL[getEffectiveRole({ ...t, client_number: t.reference })] || 'Staff')
+        })),
         meetings: await admin.meetings.forAdmin(branchScope),
         fixedBranchName: branchScope === null ? null
           : ((await admin.branches()).find((b) => Number(b.id) === branchScope) || {}).name || null,
