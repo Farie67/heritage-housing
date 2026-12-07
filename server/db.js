@@ -256,6 +256,9 @@ await ensureColumn('users', 'branch_id', 'INTEGER REFERENCES branches(id)');
 /* Agents have a HOME branch, for the staff list and activity logs. Sales are
    filtered by the property's branch instead, because agents sell across them. */
 await ensureColumn('agents', 'branch_id', 'INTEGER REFERENCES branches(id)');
+/* The contact form now asks for an email as well as a phone number, so the
+   office can reply by either route. Added in place; existing rows keep NULL. */
+await ensureColumn('enquiries', 'email', 'TEXT');
 
 /* Meetings. Only the link the administrator pasted is stored — no Zoom or
    Google API is involved. branch_id is copied in at creation so a branch
@@ -2010,8 +2013,15 @@ const qMarkHandled = prepare('UPDATE enquiries SET handled_at = ?, handled_by = 
 const qReopen = prepare('UPDATE enquiries SET handled_at = NULL, handled_by = NULL WHERE id = ?');
 
 const enquiries = {
-  async insert({ name, phone, interest, message, ip }) {
-    return await qInsertEnquiry.run(name, phone, interest, message, nowIso(), ip);
+  async insert({ name, phone, interest, message, email = null, ip }) {
+    const info = await qInsertEnquiry.run(name, phone, interest, message, nowIso(), ip);
+    /* Written separately so the long-standing INSERT keeps its exact shape and
+       cached plan; the column is new and usually empty. */
+    if (email) {
+      await prepare('UPDATE enquiries SET email = ? WHERE id = ?')
+        .run(String(email).slice(0, 160), Number(info.lastInsertRowid));
+    }
+    return info;
   },
   all: async () => await qEnquiriesAll.all(),
   byId: async (id) => await qEnquiryById.get(id),

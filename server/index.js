@@ -362,6 +362,8 @@ async function handleEnquiry(req, res, body, ip, isFormPost) {
   const phone = cleanText(body.phone, 40);
   const interest = cleanText(body.interest, 60) || 'General enquiry';
   const message = cleanText(body.message, 4000);
+  /* Optional: the form asks for it but does not require it. */
+  const email = cleanText(body.email, 160);
 
   const errors = [];
   if (name.length < 2) errors.push('name');
@@ -373,7 +375,7 @@ async function handleEnquiry(req, res, body, ip, isFormPost) {
     return sendJson(res, 400, { error: 'Please complete all required fields.', fields: errors });
   }
 
-  await enquiries.insert({ name, phone, interest, message, ip });
+  await enquiries.insert({ name, phone, interest, message, email, ip });
   await audit('enquiry', 'success', { detail: `${interest} from ${name}`, ip });
 
   if (isFormPost) return redirect(res, '/contact.html?sent=1');

@@ -1056,14 +1056,21 @@ async function handleAdmin(req, res, ctx) {
 
     const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
     const flash = url.searchParams.get('handled') === '1'
-      ? 'Enquiry marked as handled.'
+      ? 'Enquiry archived.'
       : url.searchParams.get('reopened') === '1' ? 'Enquiry reopened.' : '';
+
+    /* Open enquiries are the working list, so archived ones are hidden until
+       asked for. The filter is applied here rather than in the view so the
+       whole table never reaches the page when it is not wanted. */
+    const showArchived = url.searchParams.get('archived') === '1';
+    const all = await enquiries.all();
+    const list = showArchived ? all : all.filter((e) => !e.handled_at);
 
     await audit('admin_view', 'success', { userId: user.id, detail: 'enquiries', ip });
 
     h.sendHtml(res, 200, await views.adminLayout({
       title: 'Enquiries', active: '/admin/enquiries', user, csrf,
-      body: views.renderEnquiries({ list: await enquiries.all(), counts: await enquiries.counts(), user, csrf, flash })
+      body: views.renderEnquiries({ list, counts: await enquiries.counts(), user, csrf, flash, showArchived })
     }));
     return true;
   }

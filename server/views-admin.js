@@ -317,7 +317,7 @@ ${folderTiles}
 
 /* ── Enquiries ──────────────────────────────────────────────────────────── */
 
-function renderEnquiries({ list, counts, user, csrf, flash }) {
+function renderEnquiries({ list, counts, user, csrf, flash, showArchived = false }) {
   const cards = list.length ? list.map((e) => `      <article class="client-card enquiry${e.handled_at ? ' handled' : ''}">
         <div class="enquiry-head">
           <div>
@@ -334,7 +334,7 @@ function renderEnquiries({ list, counts, user, csrf, flash }) {
         <form method="post" action="/admin/enquiries/${esc(e.id)}/${e.handled_at ? 'reopen' : 'handle'}" class="inline-form">
           <input type="hidden" name="csrf" value="${esc(csrf)}">
           <button class="btn ${e.handled_at ? 'outline' : 'primary'}" type="submit">
-            ${e.handled_at ? 'Reopen' : 'Mark as handled'}
+            ${e.handled_at ? 'Reopen' : 'Archive'}
           </button>
         </form>
       </article>`).join('\n') : '      <p class="muted">No enquiries have been submitted yet.</p>';
@@ -345,6 +345,11 @@ function renderEnquiries({ list, counts, user, csrf, flash }) {
         <span class="eyebrow dark">ENQUIRIES</span>
         <h1>Enquiries</h1>
         <p class="muted">${esc(counts.open)} open of ${esc(counts.total)} total.</p>
+        <p style="margin-top:10px">
+          ${showArchived
+    ? `<a class="btn outline" href="/admin/enquiries">Show open only</a>`
+    : `<a class="btn outline" href="/admin/enquiries?archived=1">Show Archived${counts.total - counts.open > 0 ? ` (${esc(counts.total - counts.open)})` : ''}</a>`}
+        </p>
       </div>
     </div>
 
