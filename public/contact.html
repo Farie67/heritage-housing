@@ -66,6 +66,10 @@
         <input id="phone" name="phone" type="tel" autocomplete="tel" required>
         <p class="field-error" data-error-for="phone"></p>
 
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email">
+        <p class="field-error" data-error-for="email"></p>
+
         <label for="interest">Interested in</label>
         <select id="interest" name="interest">
           <option>Property</option>
@@ -80,6 +84,10 @@
         <p class="field-error" data-error-for="message"></p>
 
         <button class="btn primary" type="submit">Send enquiry</button>
+
+        <p class="fallback-link" style="margin-top:10px;font-size:.9rem">
+          <a id="emailFallback" href="mailto:hhousingprojectsict@gmail.com?subject=Website%20Enquiry">WhatsApp not opening? Email us instead.</a>
+        </p>
       </form>
     </div>
   </section>
