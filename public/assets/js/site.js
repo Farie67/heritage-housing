@@ -12,6 +12,10 @@
 (function () {
   "use strict";
 
+  /* The office's WhatsApp number, in international form without a plus. Used
+     only for the wa.me hand-off from the contact form. */
+  var WHATSAPP_NUMBER = "263777446558";
+
   var $  = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -271,28 +275,71 @@
     }
 
     form.addEventListener("submit", function (e) {
+      // The enquiry is saved in the background and the visitor is handed to
+      // WhatsApp, so the browser must never perform the form's own POST.
+      e.preventDefault();
+
       if (!validate()) {
-        e.preventDefault();
         if (status) { status.textContent = "Please correct the highlighted fields."; status.className = "notice error"; }
         var firstBad = form.querySelector('[aria-invalid="true"]');
         if (firstBad) firstBad.focus();
         return;
       }
 
-      // Without a server there is nowhere to POST, so hand off to email
-      // instead of silently pretending the enquiry was captured.
-      if (fileMode) {
-        e.preventDefault();
-        var body = "Name: " + form.elements.name.value +
-                   "\nPhone: " + form.elements.phone.value +
-                   "\nInterested in: " + form.elements.interest.value +
-                   "\n\n" + form.elements.message.value;
-        window.location.href = "mailto:heritagehousingp@gmail.com" +
-          "?subject=" + encodeURIComponent("Website enquiry") +
-          "&body=" + encodeURIComponent(body);
-        return;
+      var name = form.elements.name.value.trim();
+      var phone = form.elements.phone.value.trim();
+      var email = form.elements.email ? form.elements.email.value.trim() : "";
+      var interest = form.elements.interest.value;
+      var message = form.elements.message.value.trim();
+
+      // Keep the email fallback in step with what has been typed, so it is a
+      // real alternative rather than an empty draft.
+      var fallback = $("#emailFallback");
+      if (fallback) {
+        var draft = "Name: " + name +
+                    "\nPhone: " + phone +
+                    (email ? "\nEmail: " + email : "") +
+                    "\nInterested in: " + interest +
+                    "\n\n" + message;
+        fallback.href = "mailto:hhousingprojectsict@gmail.com" +
+          "?subject=" + encodeURIComponent("Website Enquiry") +
+          "&body=" + encodeURIComponent(draft);
       }
-      // Served by the backend: let the normal POST proceed.
+
+      var whatsapp = "https://wa.me/" + WHATSAPP_NUMBER + "?text=" + encodeURIComponent(
+        "Hi Heritage Housing, my name is " + name + ". I am interested in " +
+        interest + ". " + message);
+
+      function goToWhatsApp() {
+        if (status) {
+          status.textContent = "Opening WhatsApp. If nothing happens, use the email link below.";
+          status.className = "notice success";
+        }
+        window.location.href = whatsapp;
+      }
+
+      // Without a server there is nowhere to POST, so go straight to WhatsApp.
+      if (fileMode) { goToWhatsApp(); return; }
+
+      if (status) { status.textContent = "Sending..."; status.className = "notice"; }
+
+      fetch("/api/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({ name: name, phone: phone, email: email,
+          interest: interest, message: message })
+      }).then(function (res) {
+        if (!res.ok) throw new Error("save failed");
+        return res.json();
+      }).then(goToWhatsApp).catch(function () {
+        // The visitor still reaches the office; the record is lost, and the
+        // email fallback is the honest second route.
+        if (status) {
+          status.textContent = "We could not save that, but you can still reach us on WhatsApp or email.";
+          status.className = "notice error";
+        }
+        goToWhatsApp();
+      });
     });
 
     // Live-correct a field once it has already complained.
