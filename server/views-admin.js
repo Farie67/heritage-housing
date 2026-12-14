@@ -479,7 +479,7 @@ ${tables}
 
 function renderClientDetail({
   client, payments, stands, agents = [], documents = [], basePath, user, csrf,
-  notice = '', error = '', generatedPassword = '', canModifyPayments = true,
+  notice = '', error = '', generatedPassword = '', canModifyPayments = true, canRefund = false,
   canManageClient = true
 }) {
   const purchase = client.purchase_price_cents || 0;
@@ -526,6 +526,8 @@ function renderClientDetail({
                 <button class="link-action" type="submit">${confirmed ? 'Mark pending' : 'Confirm'}</button>
               </form>
               <a class="link-action" href="${esc(basePath)}/payments/${esc(p.id)}">Edit</a>
+              ${canRefund && confirmed && Number(p.type || '') !== 0 && p.type !== 'REFUND'
+    ? `<a class="link-action" href="${esc(basePath)}/payments/${esc(p.id)}/refund">Refund</a>` : ''}
               <form method="post" action="${esc(basePath)}/payments/${esc(p.id)}/delete" class="inline-form"
                     data-confirm="Delete payment ${esc(p.reference)}? This cannot be undone.">
                 <input type="hidden" name="csrf" value="${esc(csrf)}">
@@ -2518,6 +2520,54 @@ ${fields}
 
 /* ── Edit one payment ───────────────────────────────────────────────────── */
 
+/**
+ * The refund form. A refund is recorded as a NEW payment row of type REFUND
+ * pointing back at the payment it reverses — the original is never touched, so
+ * the ledger keeps both halves of the story.
+ */
+function renderPaymentRefund({ client, payment, refundedCents = 0, user, csrf, error = '' }) {
+  const remaining = Math.max((payment.amount_cents || 0) - refundedCents, 0);
+  const today = new Date().toISOString().slice(0, 10);
+
+  return `  <section class="container inner-page">
+    <p><a class="text-btn" href="/admin/clients/${esc(client.id)}">&larr; Back to client</a></p>
+
+    <div class="dashboard-top">
+      <div>
+        <span class="eyebrow dark">REFUND</span>
+        <h1>Refund ${esc(money(payment.amount_cents))}</h1>
+        <p class="muted">${esc(client.full_name)} &middot; ${esc(payment.reference)} &middot; ${esc(formatDate(payment.paid_on))}</p>
+      </div>
+    </div>
+
+    ${error ? `<p class="notice error">${esc(error)}</p>` : ''}
+
+    <div class="client-card">
+      ${remaining <= 0
+    ? '<p class="notice">This payment has been fully refunded. Nothing further can be refunded against it.</p>'
+    : `<p class="muted">Paid ${esc(money(payment.amount_cents))}, already refunded ${esc(money(refundedCents))}.
+           <strong>${esc(money(remaining))}</strong> can still be refunded.</p>
+      <form method="post" action="/admin/clients/${esc(client.id)}/payments/${esc(payment.id)}/refund">
+        <input type="hidden" name="csrf" value="${esc(csrf)}">
+
+        <label for="rf-amount">Refund amount</label>
+        <input id="rf-amount" name="amount" type="text" required
+               placeholder="${esc((remaining / 100).toFixed(2))}">
+        <p class="field-hint">Cannot exceed ${esc(money(remaining))}.</p>
+
+        <label for="rf-date">Refund date</label>
+        <input id="rf-date" name="paidOn" type="date" required value="${esc(today)}">
+
+        <label for="rf-reason">Reason</label>
+        <textarea id="rf-reason" name="reason" rows="3" required maxlength="500"
+                  placeholder="Why is this money being returned?"></textarea>
+
+        <button class="btn primary" type="submit">Record refund</button>
+      </form>`}
+    </div>
+  </section>`;
+}
+
 function renderPaymentEdit({ client, payment, basePath, user, csrf, error = '' }) {
   const confirmed = payment.status === 'Confirmed';
   const amount = (payment.amount_cents / 100).toFixed(2);
@@ -2575,7 +2625,7 @@ function renderPaymentEdit({ client, payment, basePath, user, csrf, error = '' }
 module.exports = {
   adminLayout, renderLogin, renderDashboard, renderEnquiries, renderClients,
   renderClientDetail, renderNewClient, renderProjects, renderProjectDetail,
-  renderContentIndex, renderContentPage, renderSettings, renderPaymentEdit,
+  renderContentIndex, renderContentPage, renderSettings, renderPaymentEdit, renderPaymentRefund,
   renderProperties, renderPropertyEdit, renderStaff, renderLeads, renderAdminLeadDetail,
   renderActivityLogs, renderStaffEdit, renderProjectBudgets, renderProjectBudget, renderReminders
 };

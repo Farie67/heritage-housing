@@ -706,6 +706,31 @@ async function recordTransaction({
     };
   }
 
+  /* Rule 4b: nor more than one PAYMENT can give back. The sale-level rule above
+     only bounds the total; a refund attached to a specific payment must also
+     respect that payment's own value, less whatever has already been refunded
+     against it. Without this, refunding 150,001 against a 150,000 deposit was
+     allowed whenever the sale as a whole had received enough. */
+  if (type === 'REFUND' && originalTransactionId) {
+    const original = await db.prepare(
+      'SELECT amount_cents FROM payments WHERE id = ?').get(originalTransactionId);
+    if (original) {
+      const already = (await db.prepare(`
+        SELECT COALESCE(SUM(amount_cents), 0) AS refunded
+          FROM payments
+         WHERE type = 'REFUND' AND original_transaction_id = ? AND voided_at IS NULL`)
+        .get(originalTransactionId)).refunded;
+      const remaining = original.amount_cents - already;
+      if (amountCents > remaining) {
+        return {
+          ok: false,
+          error: `A refund of ${money(amountCents)} exceeds the ${money(Math.max(remaining, 0))} `
+            + 'still refundable on that payment.'
+        };
+      }
+    }
+  }
+
   const info = await db.prepare(`
     INSERT INTO payments
       (user_id, stand_id, ownership_id, type, paid_on, amount_cents, status, method,
@@ -911,11 +936,18 @@ function daysBetween(from, to) {
  * project. Never both.
  */
 async function projectSalesStatement({ projectId = null, projectIds = null,
-  today = new Date() } = {}) {
+  from = null, to = null, today = new Date() } = {}) {
   const one = priceGuard(projectId);
   const many = Array.isArray(projectIds) && projectIds.length
     ? projectIds.map(priceGuard).filter(Boolean)
     : null;
+
+  /* A date range narrows every figure below. A half-supplied range is ignored
+     rather than applied one-sided: a statement that silently drops one end is
+     worse than one that prints the default. */
+  const rangeFrom = isoDate(from);
+  const rangeTo = isoDate(to);
+  const ranged = Boolean(rangeFrom || rangeTo);
 
   const filter = one ? { projectId: one } : {};
   let rows = await sales(filter);
@@ -931,18 +963,48 @@ async function projectSalesStatement({ projectId = null, projectIds = null,
   /* Months are keyed 'YYYY-MM' in local time, the same way the rest of the app
      thinks about dates. The window is the twelve months ending this month. */
   const months = [];
-  const base = new Date(today.getFullYear(), today.getMonth(), 1);
-  for (let back = 11; back >= 0; back -= 1) {
-    const d = new Date(base.getFullYear(), base.getMonth() - back, 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    months.push({ key, label: d.toLocaleString('en-GB', { month: 'short', year: 'numeric' }),
+  let cursor;
+  let last;
+  if (ranged) {
+    /* Exactly the months the range touches: Nov 1 to Nov 30 shows one row. An
+       open-ended range runs to this month rather than collapsing to one row. */
+    const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    cursor = monthStart(rangeFrom || rangeTo);
+    last = rangeTo ? monthStart(rangeTo) : thisMonth;
+    if (last < cursor) last = cursor;
+  } else {
+    const base = new Date(today.getFullYear(), today.getMonth(), 1);
+    cursor = new Date(base.getFullYear(), base.getMonth() - 11, 1);
+    last = base;
+  }
+
+  /* A guard, not a feature: an absurd range cannot produce an endless table. */
+  let guard = 0;
+  while (cursor <= last && guard < 240) {
+    const key = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`;
+    months.push({ key, label: cursor.toLocaleString('en-GB', { month: 'short', year: 'numeric' }),
       sales: 0, valueCents: 0 });
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+    guard += 1;
   }
   const byKey = new Map(months.map((m) => [m.key, m]));
 
   /* Cancelled sales are not trade: they are excluded everywhere else, so they
      are excluded here too. */
-  const live = rows.filter((r) => String(r.sale_status || 'Active') !== 'Cancelled');
+  let live = rows.filter((r) => String(r.sale_status || 'Active') !== 'Cancelled');
+
+  /* Narrow to the requested dates BEFORE anything is counted, so the table, the
+     totals and the best month all read the same rows. ISO dates compare
+     correctly as plain strings, which is why this needs no date parsing. */
+  if (ranged) {
+    live = live.filter((r) => {
+      const d = String(r.sale_date || '').slice(0, 10);
+      if (!d) return false;
+      if (rangeFrom && d < rangeFrom) return false;
+      if (rangeTo && d > rangeTo) return false;
+      return true;
+    });
+  }
 
   for (const row of live) {
     const key = String(row.sale_date || '').slice(0, 7);
@@ -963,7 +1025,14 @@ async function projectSalesStatement({ projectId = null, projectIds = null,
      is already project-filtered. For a branch set it is not, so the figure is
      taken from the narrowed sale rows themselves — the same per-sale
      `net_cents` (collected minus refunds) the ledger uses, just summed here. */
-  const totals = await sumTransactions(filter);
+  /* `sumTransactions` counts money by PAYMENT date, so it gets the same window
+     the table got. Otherwise a statement for November would show November's
+     sales beside the whole year's cash. */
+  const txFilter = { ...filter };
+  if (rangeFrom) txFilter.from = rangeFrom;
+  if (rangeTo) txFilter.to = rangeTo;
+
+  const totals = await sumTransactions(txFilter);
   const collectedCents = many
     ? live.reduce((n, r) => n + (r.net_cents || 0), 0)
     : totals.netCents;
@@ -975,6 +1044,8 @@ async function projectSalesStatement({ projectId = null, projectIds = null,
   return {
     projectId: one || null,
     projectName: one && live.length ? live[0].project_name : null,
+    from: rangeFrom,
+    to: rangeTo,
     months,
     bestMonth: best ? { label: best.label, sales: best.sales, valueCents: best.valueCents } : null,
     collectedCents,
@@ -990,6 +1061,20 @@ async function projectSalesStatement({ projectId = null, projectIds = null,
 function priceGuard(value) {
   const n = Number(value);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** A 'YYYY-MM-DD' date, or null. Anything else is treated as absent. */
+function isoDate(value) {
+  const s = String(value || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null;
+}
+
+/** The first of the month that date falls in. */
+function monthStart(value) {
+  const s = String(value || '');
+  const y = Number(s.slice(0, 4));
+  const m = Number(s.slice(5, 7));
+  return new Date(y, (Number.isInteger(m) && m > 0 ? m : 1) - 1, 1);
 }
 module.exports = {
   filtersFrom, hasFilters, kpis, collectionAnalysis, byProject, byAgent, byType,

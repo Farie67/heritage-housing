@@ -2586,6 +2586,15 @@ const admin = {
   },
 
   paymentsFor: async (userId) => await qPayments.all(userId),
+  /* How much of one original payment has already been refunded. Refunds are
+     ordinary payment rows of type REFUND pointing back at the payment they
+     reverse, so the cap is a sum over that link — no second table is needed. */
+  refundedForPayment: async (paymentId) => (await prepare(
+    `SELECT COALESCE(SUM(amount_cents), 0) AS refunded
+       FROM payments
+      WHERE type = 'REFUND' AND original_transaction_id = ? AND voided_at IS NULL`)
+    .get(paymentId)).refunded,
+
   paymentById: async (id) => await qPaymentById.get(id),
   referenceTaken: async (ref) => Boolean(await qReferenceTaken.get(ref)),
 

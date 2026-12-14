@@ -111,6 +111,7 @@ const CLIENT_FLASH = {
   unlinked: 'Stand unlinked and marked available again.',
   payment: 'Payment recorded.',
   paymentSaved: 'Payment updated.',
+  refunded: 'Refund recorded. The original payment is unchanged.',
   paymentStatus: 'Payment status changed.',
   deleted: 'Payment deleted.',
   disabled: 'Account disabled and signed out.',
@@ -319,7 +320,10 @@ async function sendClientPage(res, h, id, opts) {
       /* Unlinking a stand and deleting a document are administrator actions —
          the CRM may assign a stand but not take one away. */
       canManageClient: mayPerform(
-        getEffectiveRole(opts.user), 'POST', `/admin/clients/${id}/unlink`)
+        getEffectiveRole(opts.user), 'POST', `/admin/clients/${id}/unlink`),
+      /* Admin and Finance only: the route allowlist is what decides. */
+      canRefund: mayPerform(
+        getEffectiveRole(opts.user), 'POST', `/admin/clients/${id}/payments/0/refund`)
     })
   }));
 }
@@ -1286,8 +1290,95 @@ async function handleAdmin(req, res, ctx) {
   /* ── One payment: edit it, or change its status ──
      Placed before the delete/action block below; both patterns need a numeric
      payment id, and an empty id is what made the delete button 404. */
+  const payRefundMatch = pathname.match(/^\/admin\/clients\/(\d+)\/payments\/(\d+)\/refund$/);
   const payEditMatch = pathname.match(/^\/admin\/clients\/(\d+)\/payments\/(\d+)$/);
   const payStatusMatch = pathname.match(/^\/admin\/clients\/(\d+)\/payments\/(\d+)\/status$/);
+
+  if (payRefundMatch) {
+    const clientId = Number(payRefundMatch[1]);
+    const paymentId = Number(payRefundMatch[2]);
+    const client = await admin.clientById(clientId);
+    const payment = await admin.paymentById(paymentId);
+
+    if (!client || !payment || payment.user_id !== clientId) {
+      h.sendHtml(res, 404, await views.adminLayout({
+        title: 'Not found', active: '/admin/clients', user, csrf,
+        body: '<section class="container inner-page"><h1>Payment not found</h1><p><a class="btn primary" href="/admin/clients">Back to clients</a></p></section>'
+      }));
+      return true;
+    }
+
+    const sendRefund = async (extra = {}) =>
+      await h.sendHtml(res, extra.status || 200, await views.adminLayout({
+        title: `Refund — ${client.full_name}`, active: '/admin/clients', user, csrf,
+        body: views.renderPaymentRefund({
+          client, payment, user, csrf,
+          refundedCents: extra.refundedCents ?? await admin.refundedForPayment(paymentId),
+          error: extra.error || ''
+        })
+      }));
+
+    /* Only a confirmed payment can be refunded — refunding a pending one would
+       return money the office never took. */
+    if (payment.status !== 'Confirmed') {
+      await sendRefund({ error: 'Only a confirmed payment can be refunded.' });
+      return true;
+    }
+
+    /* A refund row itself cannot be refunded. */
+    if (payment.type === 'REFUND') {
+      await sendRefund({ error: 'A refund cannot be refunded again.' });
+      return true;
+    }
+
+    if (method === 'GET') return await sendRefund(), true;
+    if (method !== 'POST') return h.send(res, 405, 'Method not allowed'), true;
+
+    const amountCents = parseMoneyToCents(body.amount);
+    const paidOn = String(body.paidOn || '').trim();
+    const reason = String(body.reason || '').trim().slice(0, 500);
+
+    if (amountCents === null) {
+      await sendRefund({ error: 'Refund must be a positive amount, for example 500 or 500.00.' });
+      return true;
+    }
+    if (!isIsoDate(paidOn)) { await sendRefund({ error: 'Please give a valid refund date.' }); return true; }
+    if (reason.length < 3) { await sendRefund({ error: 'Please give a reason for the refund.' }); return true; }
+
+    /* Cap: never more than was paid, and never more than remains unrefunded.
+       The check is repeated here even though recordTransaction also guards the
+       sale-level balance, because THIS cap is per original payment. */
+    const already = await admin.refundedForPayment(paymentId);
+    if (amountCents > (payment.amount_cents || 0) - already) {
+      await sendRefund({
+        error: `A refund of ${money(amountCents)} exceeds the ${money((payment.amount_cents || 0) - already)} still refundable on this payment.`
+      });
+      return true;
+    }
+
+    const reference = `REF-${payment.id}-${Date.now().toString(36).toUpperCase()}`;
+
+    const result = await analytics.recordTransaction({
+      ownershipId: payment.ownership_id,
+      type: 'REFUND',
+      amountCents,
+      paidOn,
+      method: payment.method,
+      reference,
+      notes: reason,
+      recordedBy: user.id,
+      originalTransactionId: paymentId
+    });
+
+    if (!result.ok) { await sendRefund({ error: result.error }); return true; }
+
+    await audit('payment_refund', 'success', {
+      userId: user.id, clientNumber: client.client_number,
+      detail: `refund ${amountCents} cents against ${payment.reference} (${reason})`, ip
+    });
+
+    return h.sendHtml(res, 302, '', { Location: `/admin/clients/${clientId}?ok=refunded` }), true;
+  }
 
   if (payEditMatch) {
     const clientId = Number(payEditMatch[1]);
