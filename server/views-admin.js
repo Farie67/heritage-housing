@@ -526,7 +526,7 @@ function renderClientDetail({
                 <button class="link-action" type="submit">${confirmed ? 'Mark pending' : 'Confirm'}</button>
               </form>
               <a class="link-action" href="${esc(basePath)}/payments/${esc(p.id)}">Edit</a>
-              ${canRefund && confirmed && Number(p.type || '') !== 0 && p.type !== 'REFUND'
+              ${canRefund && confirmed && p.type !== 'REFUND'
     ? `<a class="link-action" href="${esc(basePath)}/payments/${esc(p.id)}/refund">Refund</a>` : ''}
               <form method="post" action="${esc(basePath)}/payments/${esc(p.id)}/delete" class="inline-form"
                     data-confirm="Delete payment ${esc(p.reference)}? This cannot be undone.">
