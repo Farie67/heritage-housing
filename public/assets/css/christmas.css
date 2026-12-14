@@ -1,0 +1,102 @@
+/* ==========================================================================
+   Heritage Housing Projects — seasonal overlay
+   Christmas lights, Santa hat and hero sparkle.
+
+   Entirely additive and pointer-events:none throughout: nothing here can block
+   a link, button, form or the WhatsApp float. Remove the two <link>/<script>
+   tags (or turn the flag off in christmas.js) and the site is exactly as it
+   was before.
+   ========================================================================== */
+
+/* ── String lights ─────────────────────────────────────────────────────── */
+.xmas-lights {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  z-index: 9999;
+  pointer-events: none;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  /* A dark-green wire, plus a darkened top edge, so the bulbs read against the
+     white navbar and against the dark hero alike. */
+  border-top: 3px solid #0b3d1f;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 6px 12px rgba(0, 0, 0, .12);
+  overflow: hidden;
+}
+
+.xmas-bulb {
+  width: 9px;
+  height: 14px;
+  margin-top: -2px;
+  border-radius: 45% 45% 50% 50% / 35% 35% 65% 65%;
+  background: currentColor;
+  animation: xmas-twinkle 2.6s ease-in-out infinite;
+}
+
+@keyframes xmas-twinkle {
+  0%, 100% { box-shadow: 0 0 4px 1px currentColor; opacity: .78; }
+  50%      { box-shadow: 0 0 12px 4px currentColor; opacity: 1; }
+}
+
+/* ── Santa hat on the logo ─────────────────────────────────────────────── */
+.xmas-hat {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 34px;
+  height: auto;
+  transform: translateX(-90%) rotate(-8deg);
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* The brand link is the positioning context; it must not gain height. */
+.site-header .brand { position: relative; }
+
+@media (max-width: 720px) {
+  .xmas-hat { top: -10px; width: 26px; }
+  .xmas-bulb { width: 7px; height: 11px; }
+}
+
+/* ── Hero sparkle ──────────────────────────────────────────────────────── */
+/* Only adds light on top of the existing picture. No background or contrast
+   change, so the headline stays exactly as legible as before. */
+.xmas-hero-sparkle {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.xmas-hero-sparkle i {
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  opacity: .35;
+  animation: xmas-star 3.4s ease-in-out infinite;
+}
+
+@keyframes xmas-star {
+  0%, 100% { opacity: .12; transform: scale(.7); }
+  50%      { opacity: .55; transform: scale(1.15); }
+}
+
+.hero { position: relative; }
+.hero-content { position: relative; z-index: 1; }
+
+/* A cool glint on the primary button hover — keeps the brand colours. */
+.xmas-hero-on .btn.primary:hover {
+  box-shadow: 0 0 0 2px rgba(190, 225, 255, .55), 0 8px 22px rgba(190, 225, 255, .35);
+}
+
+/* ── Accessibility ─────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .xmas-bulb { animation: none; }
+  .xmas-hero-sparkle i { animation: none; opacity: .2; }
+}
