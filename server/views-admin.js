@@ -514,10 +514,14 @@ function renderClientDetail({
 
   const paymentRows = payments.length ? payments.map((p) => {
     const confirmed = p.status === 'Confirmed';
+    const refunded = Number(p.refunded_cents) || 0;
+    const net = Math.max((p.amount_cents || 0) - refunded, 0);
     return `          <tr>
             <td>${esc(formatDate(p.paid_on))}</td>
             <td>${esc(p.reference)}</td>
-            <td>${esc(money(p.amount_cents))}</td>
+            <td>${esc(money(net))}${refunded > 0
+    ? `<br><small class="muted">Refunded ${esc(money(refunded))} of ${esc(money(p.amount_cents))}</small>`
+    : ''}</td>
             <td><span class="status${confirmed ? '' : ' open'}">&#9679; ${esc(String(p.status).toUpperCase())}</span></td>
             <td class="row-actions">
               ${canModifyPayments ? `<form method="post" action="${esc(basePath)}/payments/${esc(p.id)}/status" class="inline-form">

@@ -279,9 +279,26 @@ function isIsoDate(value) {
 async function loadClient(id) {
   const client = await admin.clientById(id);
   if (!client) return null;
+
+  /* A refund is stored as its own payment row of type REFUND pointing back at
+     the payment it returns money from. On the client page it is folded back
+     into that original payment as a subtraction, rather than shown as a
+     separate line — the ledger still holds both rows, so analytics, statements
+     and the audit trail are untouched. */
+  const rawPayments = await admin.paymentsFor(id);
+  const refundedBy = new Map();
+  for (const row of rawPayments) {
+    if (row.type !== 'REFUND' || !row.original_transaction_id) continue;
+    const key = Number(row.original_transaction_id);
+    refundedBy.set(key, (refundedBy.get(key) || 0) + (row.amount_cents || 0));
+  }
+  const payments = rawPayments
+    .filter((row) => row.type !== 'REFUND')
+    .map((row) => ({ ...row, refunded_cents: refundedBy.get(Number(row.id)) || 0 }));
+
   return {
     client,
-    payments: await admin.paymentsFor(id),
+    payments,
     stands: await admin.stands(),
     agents: await admin.agents(),
     documents: await admin.documentsFor(id)

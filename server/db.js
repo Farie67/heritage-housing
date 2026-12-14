@@ -1796,7 +1796,8 @@ const qOwnership = prepare(`
    for each payment. Without the id the action URL lost its identifier and the
    delete button led to a 404. */
 const qPayments = prepare(`
-  SELECT id, stand_id, paid_on, reference, amount_cents, status
+  SELECT id, stand_id, paid_on, reference, amount_cents, status,
+         type, original_transaction_id
   FROM payments
   WHERE user_id = ?
   ORDER BY paid_on DESC, id DESC
