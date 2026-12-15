@@ -1,117 +1,13 @@
 /* ==========================================================================
-   Heritage Housing Projects — seasonal winter-night scene
-   Layered backdrop: night sky, mountains, pine ridge, snowbank with figures,
-   string lights, snow and a Santa hat on the logo.
+   Heritage Housing Projects — seasonal overlay
+
+   String lights on the header, a Santa hat on the logo and a light sparkle on
+   the hero. No background scene: every page keeps its own colours, photographs
+   and layout. Nothing here sets html/body/section backgrounds.
 
    Additive and pointer-events:none throughout. Remove the two <link>/<script>
-   tags (or set ENABLE_CHRISTMAS_EFFECTS=false in christmas.js) to take it off.
+   tags, or set the flags at the top of christmas.js, to take it off.
    ========================================================================== */
-
-/* ── Scene host ───────────────────────────────────────────────────────────
-   The scene is no longer a fixed full-page backdrop: it is placed inside the
-   hero or the portal shell only. Everything outside that host keeps the
-   site's own backgrounds and text colours, so no readability override is
-   needed anywhere else. */
-.xmas-host { position: relative; overflow: hidden; }
-.xmas-host > *:not(.xmas-scene) { position: relative; z-index: 1; }
-
-/* ── The scene container ────────────────────────────────────────────────── */
-.xmas-scene {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  background-color: #04101f;
-  background-image:
-    radial-gradient(1200px 600px at 78% 6%, rgba(40, 96, 140, .35), transparent 60%),
-    linear-gradient(180deg, #04101f 0%, #06203a 34%, #093350 62%, #0c4763 100%);
-}
-
-/* ── Sky: moon, 4-point star, star dots ─────────────────────────────────── */
-.xmas-moon {
-  position: absolute;
-  top: 7%;
-  right: 9%;
-  width: 92px;
-  height: 92px;
-  opacity: .92;
-}
-
-.xmas-star4 {
-  position: absolute;
-  top: 13%;
-  right: 26%;
-  width: 34px;
-  height: 34px;
-  animation: xmas-star4-pulse 4.5s ease-in-out infinite;
-  transform-origin: 50% 50%;
-}
-
-@keyframes xmas-star4-pulse {
-  0%, 100% { opacity: .45; filter: drop-shadow(0 0 3px #fff7c2); }
-  50%      { opacity: 1;   filter: drop-shadow(0 0 10px #fff1a8); }
-}
-
-.xmas-stars i {
-  position: absolute;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: #fff;
-  opacity: .5;
-  animation: xmas-star-twinkle 3.2s ease-in-out infinite;
-}
-
-@keyframes xmas-star-twinkle {
-  0%, 100% { opacity: .18; }
-  50%      { opacity: .85; }
-}
-
-/* ── Midground: mountains + pine ridge ──────────────────────────────────── */
-.xmas-mountains {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 16%;
-  height: 40%;
-  width: 100%;
-}
-
-.xmas-pines {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 8%;
-  height: 30%;
-  width: 100%;
-}
-
-/* ── Foreground snowbank ────────────────────────────────────────────────── */
-.xmas-snowbank {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 20%;
-  width: 100%;
-}
-
-/* ── Festive figures in the snowbank ────────────────────────────────────── */
-.xmas-figure {
-  position: absolute;
-  bottom: 4%;
-  pointer-events: none;
-  animation: xmas-bob 14s ease-in-out infinite;
-  transform-origin: 50% 100%;
-}
-
-@keyframes xmas-bob {
-  0%, 100% { transform: translateY(0) rotate(0); }
-  50%      { transform: translateY(-3px) rotate(1.2deg); }
-}
-
-.xmas-figure svg { display: block; height: auto; }
 
 /* ── String lights ──────────────────────────────────────────────────────── */
 .xmas-lights {
@@ -167,7 +63,7 @@
 
 .xmas-hat svg { display: block; width: 100%; height: auto; }
 
-/* ── Hero sparkle (kept) ─────────────────────────────────────────────────── */
+/* ── Hero sparkle (the original, light version) ──────────────────────────── */
 .xmas-hero-sparkle {
   position: absolute;
   inset: 0;
@@ -201,19 +97,10 @@
 /* ── Smaller screens ────────────────────────────────────────────────────── */
 @media (max-width: 720px) {
   .xmas-bulb { width: 7px; height: 11px; }
-  .xmas-moon { width: 60px; height: 60px; top: 5%; right: 7%; }
-  .xmas-star4 { width: 22px; height: 22px; }
-  .xmas-mountains { height: 30%; bottom: 18%; }
-  .xmas-pines { height: 22%; bottom: 10%; }
-  .xmas-snowbank { height: 15%; }
-  .xmas-figure { bottom: 2%; }
 }
 
 /* ── Accessibility ─────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
   .xmas-bulb,
-  .xmas-star4,
-  .xmas-stars i,
-  .xmas-figure,
   .xmas-hero-sparkle i { animation: none !important; }
 }
