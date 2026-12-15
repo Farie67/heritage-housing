@@ -7,28 +7,25 @@
    tags (or set ENABLE_CHRISTMAS_EFFECTS=false in christmas.js) to take it off.
    ========================================================================== */
 
-/* ── Base: night sky sits on <html>, content keeps its own surfaces ─────── */
-html.xmas-on {
+/* ── Scene host ───────────────────────────────────────────────────────────
+   The scene is no longer a fixed full-page backdrop: it is placed inside the
+   hero or the portal shell only. Everything outside that host keeps the
+   site's own backgrounds and text colours, so no readability override is
+   needed anywhere else. */
+.xmas-host { position: relative; overflow: hidden; }
+.xmas-host > *:not(.xmas-scene) { position: relative; z-index: 1; }
+
+/* ── The scene container ────────────────────────────────────────────────── */
+.xmas-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
   background-color: #04101f;
   background-image:
     radial-gradient(1200px 600px at 78% 6%, rgba(40, 96, 140, .35), transparent 60%),
     linear-gradient(180deg, #04101f 0%, #06203a 34%, #093350 62%, #0c4763 100%);
-  background-attachment: fixed;
-}
-
-html.xmas-on body { background: transparent; }
-
-/* Content sections get a solid surface so text never sits on the scene. */
-html.xmas-on .section { background: #fff; }
-html.xmas-on .section.soft { background: var(--cream, #fdf8f1); }
-
-/* ── The scene container ────────────────────────────────────────────────── */
-.xmas-scene {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  overflow: hidden;
 }
 
 /* ── Sky: moon, 4-point star, star dots ─────────────────────────────────── */
@@ -155,10 +152,15 @@ html.xmas-on .section.soft { background: var(--cream, #fdf8f1); }
 }
 
 .xmas-hat {
+  /* Anchored to the left red roof slope of the emblem, not the wordmark:
+     the emblem occupies the first ~34% of the 654x224 image and the roof
+     rises from about (0%, 42%) to (7.6%, 15%). Tilted to follow that slope. */
   position: absolute;
-  top: -34%;
-  left: -12%;
-  width: 54%;
+  top: 6%;
+  left: 0%;
+  width: 18%;
+  transform: rotate(-40deg);
+  transform-origin: 78% 82%;
   pointer-events: none;
   z-index: 2;
 }
