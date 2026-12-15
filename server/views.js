@@ -92,6 +92,9 @@ async function layout({ title, description, body, active = '' }) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/assets/css/styles.css">
+<!-- Seasonal overlay. Remove this line and the christmas.js?v=1 tag below to take
+     the Christmas effects off the client portal. -->
+<link rel="stylesheet" href="/assets/css/christmas.css?v=1">
 </head>
 <body>
 
@@ -146,6 +149,7 @@ ${body}
 </footer>
 
 <script src="/assets/js/site.js" defer></script>
+<script src="/assets/js/christmas.js?v=1" defer></script>
 </body>
 </html>
 `;
