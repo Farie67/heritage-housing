@@ -1,11 +1,13 @@
 /* ==========================================================================
-   Heritage Housing Projects — seasonal overlay
-   Falling snow, string lights, a Santa hat on the logo, and hero sparkle.
+   Heritage Housing Projects — seasonal winter-night scene
 
-   TO TURN IT OFF after the holidays, change the flag below to false — that is
-   the single switch. Everything is created here, so the markup is untouched.
+   A layered backdrop (night sky, moon, star, mountains, pine ridge, snowbank
+   with festive figures), string lights, snow, and a Santa hat on the logo.
 
-   No external images, libraries or fonts: one canvas, a few DOM nodes, CSS.
+   TO TURN IT OFF after the holidays, set the flag below to false — that is the
+   single switch. Everything is created here, so the markup is untouched.
+
+   No external images, libraries or fonts: inline SVG, CSS and one canvas.
    ========================================================================== */
 (function () {
   "use strict";
@@ -16,27 +18,138 @@
   var reduceMotion = window.matchMedia &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  /* ── The scene: sky, mountains, pines, snowbank, figures ──────────────── */
+  function initScene() {
+    document.documentElement.classList.add("xmas-on");
+
+    var scene = document.createElement("div");
+    scene.className = "xmas-scene";
+    scene.setAttribute("aria-hidden", "true");
+
+    /* Sky: crescent moon, a pulsing 4-point star, and tiny star dots. */
+    var stars = document.createElement("div");
+    stars.className = "xmas-stars";
+    for (var i = 0; i < 46; i++) {
+      var dot = document.createElement("i");
+      dot.style.left = (Math.random() * 100).toFixed(2) + "%";
+      dot.style.top = (Math.random() * 62).toFixed(2) + "%";
+      dot.style.animationDelay = (Math.random() * 3).toFixed(2) + "s";
+      stars.appendChild(dot);
+    }
+    scene.appendChild(stars);
+
+    scene.insertAdjacentHTML("beforeend",
+      '<svg class="xmas-moon" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">' +
+      '<path d="M62 8A42 42 0 1 0 92 58 34 34 0 0 1 62 8Z" fill="#f6ecc4"/>' +
+      "</svg>" +
+      '<svg class="xmas-star4" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">' +
+      '<path d="M20 1 L24 16 L39 20 L24 24 L20 39 L16 24 L1 20 L16 16 Z" fill="#fff6c9"/>' +
+      "</svg>");
+
+    /* Midground: layered mountains with snow caps. */
+    scene.insertAdjacentHTML("beforeend",
+      '<svg class="xmas-mountains" viewBox="0 0 1440 360" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<polygon points="0,360 180,150 330,270 500,120 660,260 820,90 980,250 1140,140 1300,270 1440,180 1440,360" fill="#0a2a45"/>' +
+      '<polygon points="180,150 240,220 200,230 150,205" fill="#dbeaf5"/>' +
+      '<polygon points="500,120 570,200 520,205 470,175" fill="#dbeaf5"/>' +
+      '<polygon points="820,90 900,185 840,190 790,150" fill="#e8f2fa"/>' +
+      '<polygon points="1140,140 1210,215 1160,220 1110,190" fill="#dbeaf5"/>' +
+      '<polygon points="0,360 260,240 520,330 780,230 1040,330 1280,250 1440,300 1440,360" fill="#0d3556"/>' +
+      "</svg>");
+
+    /* Pine ridge. */
+    scene.insertAdjacentHTML("beforeend",
+      '<svg class="xmas-pines" viewBox="0 0 1440 260" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<polygon points="0,260 0,190 40,250 80,140 120,250 170,170 210,255 270,110 330,255 390,175 430,250 490,150 540,255 610,120 670,255 730,180 780,250 840,135 900,255 960,175 1010,250 1070,145 1130,255 1190,185 1240,250 1300,150 1350,255 1400,195 1440,250 1440,260" fill="#052a24"/>' +
+      '<polygon points="0,260 120,215 260,245 420,200 600,250 780,210 960,250 1140,215 1320,250 1440,220 1440,260" fill="#07332b"/>' +
+      "</svg>");
+
+    /* Foreground snowbank, a wavy white drift along the bottom edge. */
+    scene.insertAdjacentHTML("beforeend",
+      '<svg class="xmas-snowbank" viewBox="0 0 1440 200" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">' +
+      '<path d="M0,120 C120,90 220,150 360,120 C500,90 600,150 760,118 C920,86 1040,150 1200,120 C1320,98 1400,110 1440,104 L1440,200 L0,200 Z" fill="#ffffff"/>' +
+      '<path d="M0,150 C180,130 300,170 480,150 C660,130 800,172 980,150 C1160,128 1320,160 1440,144 L1440,200 L0,200 Z" fill="#f1f7fb"/>' +
+      "</svg>");
+
+    /* Festive figures tucked into the snowbank. */
+    var figures = [
+      { style: "left:6%;width:62px;animation-delay:0s", svg:
+        '<svg viewBox="0 0 90 110" xmlns="http://www.w3.org/2000/svg">' +
+        '<ellipse cx="45" cy="100" rx="34" ry="7" fill="#cfe4f1"/>' +
+        '<circle cx="45" cy="76" r="24" fill="#ffffff"/>' +
+        '<circle cx="45" cy="48" r="18" fill="#ffffff"/>' +
+        '<circle cx="39" cy="44" r="2.4" fill="#1b2a33"/><circle cx="51" cy="44" r="2.4" fill="#1b2a33"/>' +
+        '<path d="M50 50 L62 53 L50 56" fill="#f08a24"/>' +
+        '<path d="M30 30 L45 10 L60 30 Z" fill="#c1121f"/><rect x="26" y="29" width="38" height="6" rx="3" fill="#0b2033"/>' +
+        '<rect x="31" y="60" width="28" height="4" rx="2" fill="#0b2033"/></svg>' },
+      { style: "left:14%;width:46px;animation-delay:2.4s", svg:
+        '<svg viewBox="0 0 60 90" xmlns="http://www.w3.org/2000/svg">' +
+        '<polygon points="30,8 52,76 8,76" fill="#0c4a33"/><polygon points="30,26 56,86 4,86" fill="#0a3d2b"/>' +
+        '<rect x="26" y="82" width="8" height="8" fill="#4a2f1a"/></svg>' },
+      { style: "left:22%;width:40px;animation-delay:5.1s", svg:
+        '<svg viewBox="0 0 60 90" xmlns="http://www.w3.org/2000/svg">' +
+        '<polygon points="30,14 50,80 10,80" fill="#0f563c"/><rect x="26" y="82" width="8" height="8" fill="#4a2f1a"/></svg>' },
+      { style: "left:70%;width:50px;animation-delay:1.2s", svg:
+        '<svg viewBox="0 0 60 90" xmlns="http://www.w3.org/2000/svg">' +
+        '<polygon points="30,10 52,78 8,78" fill="#0c4a33"/><polygon points="30,30 56,88 4,88" fill="#0a3d2b"/></svg>' },
+      { style: "left:78%;width:44px;animation-delay:3.6s", svg:
+        '<svg viewBox="0 0 80 60" xmlns="http://www.w3.org/2000/svg">' +
+        '<rect x="4" y="28" width="30" height="26" fill="#c1121f"/><rect x="34" y="18" width="28" height="36" fill="#0b7a4b"/>' +
+        '<rect x="28" y="28" width="8" height="26" fill="#ffd166"/><rect x="34" y="18" width="28" height="8" fill="#ffd166"/>' +
+        '<rect x="44" y="8" width="8" height="12" fill="#ffd166"/><rect x="36" y="2" width="24" height="8" rx="4" fill="#ffd166"/>' +
+        '<rect x="14" y="6" width="10" height="22" fill="#ffd166"/><rect x="2" y="2" width="34" height="8" rx="4" fill="#ffd166"/></svg>' },
+      { style: "left:86%;width:56px;animation-delay:6.3s", svg:
+        '<svg viewBox="0 0 90 70" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M18 50 L6 20 L28 30 L30 50 Z" fill="#5b3a22"/>' +
+        '<ellipse cx="46" cy="46" rx="24" ry="14" fill="#8a5a33"/>' +
+        '<path d="M28 42 L16 32 M64 42 L76 32" stroke="#5b3a22" stroke-width="4" stroke-linecap="round"/>' +
+        '<circle cx="68" cy="40" r="11" fill="#8a5a33"/>' +
+        '<path d="M74 34 L84 38 L74 42 Z" fill="#3b2414"/>' +
+        '<circle cx="70" cy="38" r="1.6" fill="#1b2a33"/></svg>' },
+      { style: "left:32%;width:34px;animation-delay:8.8s", svg:
+        '<svg viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M6 26 L22 20 L36 22 L44 16 L52 22 L40 30 L22 32 Z" fill="#8a5a33"/>' +
+        '<path d="M14 28 L14 38 M30 28 L30 38 M42 26 L42 36" stroke="#5b3a22" stroke-width="3"/>' +
+        '<circle cx="16" cy="26" r="1.4" fill="#1b2a33"/><path d="M6 26 L0 20 L4 30 Z" fill="#8a5a33"/></svg>' },
+      { style: "left:58%;width:26px;animation-delay:4.2s", svg:
+        '<svg viewBox="0 0 40 30" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M4 20 Q14 8 26 16 L34 10 L32 20 L22 24 Q10 26 4 20 Z" fill="#e8eef3"/>' +
+        '<path d="M8 20 L18 18" stroke="#9fb2c0" stroke-width="1.5"/><circle cx="11" cy="17" r="1.2" fill="#1b2a33"/></svg>' }
+    ];
+
+    for (var f = 0; f < figures.length; f++) {
+      var fig = document.createElement("div");
+      fig.className = "xmas-figure";
+      fig.setAttribute("aria-hidden", "true");
+      fig.style.cssText = figures[f].style;      // only left/width/delay, no positioning
+      fig.innerHTML = figures[f].svg;
+      scene.appendChild(fig);
+    }
+
+    document.body.appendChild(scene);
+  }
+
   /* ── Snow ─────────────────────────────────────────────────────────────── */
   function initSnow() {
-    if (reduceMotion) return;              // accessibility: no animation at all
+    if (reduceMotion) return;
 
     var canvas = document.createElement("canvas");
     canvas.className = "xmas-snow";
     canvas.setAttribute("aria-hidden", "true");
-    canvas.style.cssText =
-      "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9998;";
+    canvas.style.position = "fixed";
+    canvas.style.inset = "0";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.pointerEvents = "none";
+    canvas.style.zIndex = "9998";
     document.body.appendChild(canvas);
 
     var ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    var dpr = 1;
-    var w = 0;
-    var h = 0;
-    var flakes = [];
+    var dpr = 1, w = 0, h = 0, flakes = [];
 
     function flakeCount() {
-      /* Fewer flakes on small screens, so a phone does not burn CPU. */
       var n = Math.round((w * h) / 14000);
       if (w < 640) n = Math.min(n, 45);
       else if (w < 1100) n = Math.min(n, 90);
@@ -46,11 +159,10 @@
 
     function makeFlake() {
       return {
-        x: Math.random() * w,
-        y: Math.random() * h - h,
-        r: 1 + Math.random() * 4,                    // 1px - 5px
-        speed: 0.35 + Math.random() * 0.9,           // px per frame-ish
-        swayAmp: 0.4 + Math.random() * 1.4,          // horizontal drift
+        x: Math.random() * w, y: Math.random() * h - h,
+        r: 1 + Math.random() * 4,
+        speed: 0.35 + Math.random() * 0.9,
+        swayAmp: 0.4 + Math.random() * 1.4,
         swayFreq: 0.008 + Math.random() * 0.018,
         phase: Math.random() * Math.PI * 2,
         opacity: 0.25 + Math.random() * 0.55,
@@ -61,12 +173,10 @@
 
     function resize() {
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      w = window.innerWidth;
-      h = window.innerHeight;
+      w = window.innerWidth; h = window.innerHeight;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
       var wanted = flakeCount();
       if (flakes.length > wanted) flakes.length = wanted;
       while (flakes.length < wanted) flakes.push(makeFlake());
@@ -74,40 +184,29 @@
 
     var last = 0;
     function frame(now) {
-      /* Normalise the step so the motion is the same on 60Hz and 144Hz. */
       var dt = last ? Math.min(now - last, 50) : 16;
       last = now;
       var k = dt / 16;
-
       ctx.clearRect(0, 0, w, h);
-
       for (var i = 0; i < flakes.length; i++) {
-        var f = flakes[i];
-
-        f.y += f.speed * k;
-        f.phase += f.swayFreq * k;
-        f.angle += f.spin * k;
-        f.x += Math.sin(f.phase) * f.swayAmp * k;
-
-        /* Wrap, so snow never runs out and never needs topping up. */
-        if (f.y - f.r > h) {
-          f.y = -f.r - Math.random() * 40;
-          f.x = Math.random() * w;
-        }
-        if (f.x < -10) f.x = w + 10;
-        if (f.x > w + 10) f.x = -10;
-
+        var fl = flakes[i];
+        fl.y += fl.speed * k;
+        fl.phase += fl.swayFreq * k;
+        fl.angle += fl.spin * k;
+        fl.x += Math.sin(fl.phase) * fl.swayAmp * k;
+        if (fl.y - fl.r > h) { fl.y = -fl.r - Math.random() * 40; fl.x = Math.random() * w; }
+        if (fl.x < -10) fl.x = w + 10;
+        if (fl.x > w + 10) fl.x = -10;
         ctx.save();
-        ctx.translate(f.x, f.y);
-        ctx.rotate(f.angle);
-        ctx.globalAlpha = f.opacity;
+        ctx.translate(fl.x, fl.y);
+        ctx.rotate(fl.angle);
+        ctx.globalAlpha = fl.opacity;
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc(0, 0, f.r, 0, Math.PI * 2);
+        ctx.arc(0, 0, fl.r, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
-
       window.requestAnimationFrame(frame);
     }
 
@@ -121,10 +220,8 @@
     var bar = document.createElement("div");
     bar.className = "xmas-lights";
     bar.setAttribute("aria-hidden", "true");
-
     var colours = ["#ff3b3b", "#22c55e", "#ffd166", "#3b82f6", "#e879f9"];
-    var count = 26;
-    for (var i = 0; i < count; i++) {
+    for (var i = 0; i < 28; i++) {
       var bulb = document.createElement("span");
       bulb.className = "xmas-bulb";
       bulb.style.color = colours[i % colours.length];
@@ -135,37 +232,40 @@
     document.body.appendChild(bar);
   }
 
-  /* ── Santa hat on the navbar logo ─────────────────────────────────────── */
+  /* ── Santa hat, anchored to the logo image itself ─────────────────────── */
   function initHat() {
-    var brand = document.querySelector(".site-header .brand");
-    if (!brand) return;
+    var logo = document.querySelector(".site-header .brand-logo");
+    if (!logo || !logo.parentNode) return;
 
+    /* A wrapper the exact size of the image, so the hat scales with the logo
+       and adds nothing to the navbar's height. */
     var wrap = document.createElement("span");
-    wrap.setAttribute("aria-hidden", "true");
-    wrap.className = "xmas-hat";
-    wrap.innerHTML =
+    wrap.className = "xmas-logo-wrap";
+    logo.parentNode.insertBefore(wrap, logo);
+    wrap.appendChild(logo);
+
+    var hat = document.createElement("span");
+    hat.className = "xmas-hat";
+    hat.setAttribute("aria-hidden", "true");
+    hat.innerHTML =
       '<svg viewBox="0 0 64 48" xmlns="http://www.w3.org/2000/svg">' +
       '<path d="M8 38 C14 12, 44 2, 58 26 L58 30 C44 22, 22 28, 12 40 Z" fill="#c1121f"/>' +
       '<path d="M8 38 C10 44, 18 46, 22 42 L18 34 Z" fill="#a10e19"/>' +
       '<ellipse cx="11" cy="41" rx="9" ry="4" fill="#fff"/>' +
       '<circle cx="57" cy="27" r="4.5" fill="#fff"/>' +
       "</svg>";
-    brand.appendChild(wrap);
+    wrap.appendChild(hat);
   }
 
   /* ── Hero sparkle ─────────────────────────────────────────────────────── */
   function initHero() {
     var hero = document.querySelector(".hero");
     if (!hero) return;
-
     hero.classList.add("xmas-hero-on");
-
     var layer = document.createElement("div");
     layer.className = "xmas-hero-sparkle";
     layer.setAttribute("aria-hidden", "true");
-
-    var sparks = 18;
-    for (var i = 0; i < sparks; i++) {
+    for (var i = 0; i < 18; i++) {
       var s = document.createElement("i");
       s.style.left = (Math.random() * 100).toFixed(2) + "%";
       s.style.top = (Math.random() * 100).toFixed(2) + "%";
@@ -173,12 +273,11 @@
       s.style.animationDuration = (2.6 + Math.random() * 2.4).toFixed(2) + "s";
       layer.appendChild(s);
     }
-
-    /* Behind the content, so the headline is never covered. */
     hero.insertBefore(layer, hero.firstChild);
   }
 
   function init() {
+    initScene();
     initSnow();
     initLights();
     initHat();
