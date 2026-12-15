@@ -20,7 +20,10 @@
 
   /* ── The scene: sky, mountains, pines, snowbank, figures ──────────────── */
   function initScene() {
-    document.documentElement.classList.add("xmas-on");
+    /* Where the night scene belongs: the hero band or the login/portal shell.
+       A plain inner page has neither, and deliberately gets no scene. */
+    var host = document.querySelector(".hero, .page-hero, .detail-hero, .portal-shell, .staff-login-bg");
+    if (!host) return;
 
     var scene = document.createElement("div");
     scene.className = "xmas-scene";
@@ -126,7 +129,8 @@
       scene.appendChild(fig);
     }
 
-    document.body.appendChild(scene);
+    host.classList.add("xmas-host");
+    host.insertBefore(scene, host.firstChild);
   }
 
   /* ── Snow ─────────────────────────────────────────────────────────────── */
@@ -248,11 +252,42 @@
     hat.className = "xmas-hat";
     hat.setAttribute("aria-hidden", "true");
     hat.innerHTML =
-      '<svg viewBox="0 0 64 48" xmlns="http://www.w3.org/2000/svg">' +
-      '<path d="M8 38 C14 12, 44 2, 58 26 L58 30 C44 22, 22 28, 12 40 Z" fill="#c1121f"/>' +
-      '<path d="M8 38 C10 44, 18 46, 22 42 L18 34 Z" fill="#a10e19"/>' +
-      '<ellipse cx="11" cy="41" rx="9" ry="4" fill="#fff"/>' +
-      '<circle cx="57" cy="27" r="4.5" fill="#fff"/>' +
+      '<svg viewBox="0 0 128 110" xmlns="http://www.w3.org/2000/svg">' +
+      '<defs>' +
+      '<linearGradient id="xh-red" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#e63939"/><stop offset=".55" stop-color="#c41e1e"/>' +
+      '<stop offset="1" stop-color="#8f0f0f"/></linearGradient>' +
+      '<radialGradient id="xh-pom" cx=".38" cy=".34" r=".75">' +
+      '<stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e6edf3"/>' +
+      '<stop offset="1" stop-color="#b8c4ce"/></radialGradient>' +
+      '<linearGradient id="xh-cuff" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9e1e8"/></linearGradient>' +
+      '</defs>' +
+      /* Cone: broad base along the roof slope, drooping up-left to the tip. */
+      '<path d="M121 84 C114 58 94 40 68 30 C50 23 32 21 20 27 C13 30 11 37 15 43 ' +
+      'C28 45 40 51 48 59 C60 71 65 80 67 84 Z" fill="url(#xh-red)"/>' +
+      /* Folds */
+      '<path d="M99 82 C93 62 78 48 59 39" fill="none" stroke="#8f0f0f" stroke-width="3" ' +
+      'opacity=".5" stroke-linecap="round"/>' +
+      '<path d="M80 83 C76 69 65 58 49 52" fill="none" stroke="#6e0a0a" stroke-width="2.4" ' +
+      'opacity=".42" stroke-linecap="round"/>' +
+      /* Highlight along the top ridge */
+      '<path d="M106 78 C100 55 82 37 58 27" fill="none" stroke="#e63939" stroke-width="5" ' +
+      'opacity=".65" stroke-linecap="round"/>' +
+      /* Fluffy scalloped cuff sitting on the roof slope */
+      '<path d="M23 84 Q35 73 47 81 Q59 71 71 79 Q85 69 97 79 Q111 71 123 82 ' +
+      'L123 97 Q110 105 96 99 Q80 107 64 101 Q48 107 34 99 Q25 94 23 84 Z" ' +
+      'fill="url(#xh-cuff)" stroke="#5a6470" stroke-width="1.6"/>' +
+      /* Cuff lobed shading */
+      '<path d="M32 93 Q45 99 58 95" fill="none" stroke="#d9e1e8" stroke-width="2.4" ' +
+      'stroke-linecap="round"/>' +
+      '<path d="M74 96 Q88 101 102 94" fill="none" stroke="#b8c4ce" stroke-width="2.4" ' +
+      'stroke-linecap="round"/>' +
+      /* Pom-pom hanging at the drooping tip, bottom-left */
+      '<circle cx="15" cy="25" r="12" fill="url(#xh-pom)" stroke="#5a6470" stroke-width="1.4"/>' +
+      '<path d="M8 23 Q13 28 19 24" fill="none" stroke="#b8c4ce" stroke-width="2" ' +
+      'stroke-linecap="round"/>' +
+      '<circle cx="11" cy="29" r="4" fill="#ffffff" opacity=".75"/>' +
       "</svg>";
     wrap.appendChild(hat);
   }
